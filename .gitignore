@@ -1,0 +1,24 @@
+# Rust build output
+/target/
+**/*.rs.bk
+
+# Cargo lock is committed for reproducible builds (crate is a library, see DESIGN.md if that changes)
+
+# Editor and OS files
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local secrets and environment
+.env
+.env.*
+!.env.example
+
+# Coverage and benchmark output
+tarpaulin-report.*
+coverage/
+criterion/

@@ -1,0 +1,367 @@
+Design Specification: tpt-mathl-kernel
+Repository: tpt-solutions/tpt-mathl (crate within the tpt-mathl workspace)
+Crate Name: tpt-mathl-kernel
+Maintainer: TPT Solutions
+License: Dual-licensed MIT OR Apache-2.0
+Status: Phase 0 — Design
+Date: December 2026
+1. Executive Summary
+tpt-mathl-kernel is a minimal, embeddable, AI-native verification kernel written in pure Rust. It is the first proof assistant designed from the ground up for consumption by AI agents rather than human mathematicians. It provides a stateless, in-process, batchable verification API with millisecond cold-start times, enabling AI agents to explore thousands of proof candidates per second within a single process — something no existing proof assistant (Lean, Coq, Isabelle, Verus, Prusti, Creusot) can do.
+It is not a Lean clone. It is a purpose-built verification engine for the TPT stack's agentic pipeline, covering the subset of dependent type theory needed to verify linear algebra, optimization, physics invariants, and cryptographic primitives.
+2. Motivation
+2.1 The Problem: Proof Assistants Are Hostile to AI
+Every existing proof assistant was designed for a specific interaction model: one human, one session, one proof at a time. This makes them structurally unsuitable for the AI-agent workflow:
+Constraint
+Human-Native (Lean)
+AI-Agent Need
+API shape
+Interactive REPL, mutable session state
+Stateless verify(term) -> Result
+Process model
+Long-running daemon, IPC
+Embeddable library, in-process calls
+Cold start
+Seconds to load Mathlib
+Milliseconds
+Throughput
+One proof at a time
+10,000 candidates in parallel
+Error format
+Pretty-printed, human-readable
+Structured, machine-parseable
+Language
+C++ / Lean (not linkable into Rust)
+Pure Rust (linkable into agent process)
+For an AI agent exploring a proof space of 10,000 candidates in 10 seconds, Lean's architecture is a dealbreaker. The agent spends most of its time waiting on IPC, cold starts, and parsing pretty-printed output.
+2.2 The Opportunity
+The AI infrastructure stack is already Rust-native (candle, burn, tokenizers, ort, llama.cpp bindings). An AI-native verifier must be in the same language to avoid FFI overhead and enable in-process batching. The TPT stack already has:
+tpt-telos: agentic transpiler + Fourier-Motzkin solver
+tpt-mathl: contract system and domain libraries
+tpt-lean: optional Lean ingestion
+What's missing is the verification kernel itself — the small, trusted core that AI agents can call millions of times per run.
+2.3 Why Now
+Three converging trends make this the right moment:
+AI agents are the primary consumers of formal verification — not humans. The verification workload is shifting from interactive proving to automated search.
+Rust's verification ecosystem is mature enough to learn from — Verus, Prusti, Creusot, Aeneas, Charon have all explored pieces of this problem.
+The TPT stack has the supporting infrastructure — tpt-telos's solver and agentic pipeline are ready to plug into a kernel.
+3. Goals and Non-Goals
+3.1 Goals
+Embeddable — linkable as a Rust library into any agent process. No daemon, no IPC.
+Stateless — every verify(term) call is pure. No mutable session state.
+Batchable — verify_batch(terms) processes thousands of candidates in parallel with SIMD-friendly data layouts.
+Fast — single verification < 1ms; cold start < 50ms; batch of 10,000 < 5s on one core.
+Minimal — covers only the type theory needed for the TPT stack's domains.
+Trusted — the kernel is small enough (~5,000–10,000 lines) to be auditable.
+Supply-chain clean — zero Apache-2.0-only inbound dependencies.
+Integrated — plugs directly into tpt-telos's StaticAgent and LlmAgent.
+3.2 Non-Goals
+Full Lean compatibility — we do not aim to run Lean proofs unchanged.
+Interactive tactic proving — agents construct proof terms directly; there is no tactic language.
+Elaborator — we do not build a human-facing elaborator. tpt-lean handles that for humans; agents produce proof terms directly.
+Comprehensive mathematics — we formalize what the TPT stack needs, not all of mathematics.
+Universe polymorphism beyond 3 levels — sufficient for our domains, simpler to implement.
+Type-class inference — agents resolve this explicitly; the kernel does not automate it.
+4. Design Principles
+Agents First, Humans Second — every API decision optimizes for AI-agent consumption. Human ergonomics are a secondary concern handled by higher layers (tpt-mathl-ffi, tpt-lean).
+Stateless Purity — the kernel has no mutable state. Every function is referentially transparent. This enables trivial parallelism and caching.
+Small Trusted Computing Base — the kernel is deliberately small. Everything else (elaboration, tactic search, LLM integration) lives outside the TCB.
+Batching as a First-Class Concept — the API exposes batch operations natively, not as a wrapper around single calls.
+Structured Errors — every error is a typed enum with machine-parseable structure. No string-based diagnostics.
+Zero-Cost Abstractions — no runtime overhead for features not used. Monomorphization and inlining are aggressive.
+Deterministic — given the same input, the kernel always produces the same output. No hidden state, no randomness, no time-dependent behavior.
+5. Type Theory
+The kernel implements a minimal dependent type theory sufficient for the TPT stack's verification needs. It is inspired by the Calculus of Inductive Constructions (CIC) but stripped down to essentials.
+5.1 What's In
+Feature
+Purpose
+Dependent function types (Π)
+"For all x in T, P(x)" — the backbone of mathematical statements
+Inductive types
+Nat, List, Matrix, Vector, custom algebraic data
+Universe hierarchy (3 levels: Type₀, Type₁, Type₂)
+Sufficient polymorphism without complexity
+Quotient types
+Mathematical abstractions (reals as Cauchy sequences, etc.)
+Propositions as types
+Proofs are terms; verification is type-checking
+Pattern matching
+Case analysis on inductive types
+Definitional equality
+β-reduction, ι-reduction (computation)
+QF_LRA integration
+Via tpt-telos's Fourier-Motzkin solver for arithmetic subgoals
+5.2 What's Out
+Feature
+Rationale
+Tactics
+Agents construct terms directly
+Elaborator
+Agents produce fully-elaborated terms
+Macro system
+Not needed for verification
+Type-class inference
+Agents resolve explicitly
+Universe cumulativity beyond 3 levels
+Unnecessary complexity
+Classical logic axioms
+Constructive only; classical can be added per-theorem if needed
+Coinductive types
+Not needed for TPT domains (yet)
+5.3 Why This Subset
+This subset covers:
+Linear algebra (tpt-math): matrices, vectors, norms, associativity, distributivity
+Optimization (tpt-ml-proven): gradient descent convergence, L-smoothness
+Physics (tpt-physics): conservation laws, invariants
+Cryptography (tpt-identity, tpt-payments): algebraic properties of primitives
+GIS (tpt-gis): coordinate transformations
+It does not cover homotopy type theory, category theory at scale, or deep algebraic geometry — domains the TPT stack does not operate in.
+6. API Surface
+The kernel exposes a small, stateless, batch-friendly API.
+6.1 Core Verification API
+/// Verify a proof term. Pure, stateless, deterministic.
+/// Returns a certificate on success, a structured error on failure.
+pub fn verify(term: &ProofTerm) -> Result<Certificate, VerificationError>;
+
+/// Batch verification. Processes terms in parallel, SIMD-friendly.
+/// Returns one result per input term, in order.
+pub fn verify_batch(terms: &[ProofTerm]) -> Vec<Result<Certificate, VerificationError>>;
+
+/// Type-check an expression without full verification.
+/// Used by agents to explore partial proofs.
+pub fn typecheck(expr: &Expr) -> Result<Type, TypeError>;
+
+/// Normalize an expression to weak head normal form.
+/// Used for definitional equality checks.
+pub fn normalize(expr: &Expr) -> Expr;
+
+6.2 Search-Friendly API
+/// Given a proposed proof term, return the list of sub-obligations
+/// that remain to be discharged. Enables iterative proof construction.
+pub fn propose(term: &ProofTerm) -> Vec<Obligation>;
+
+/// Given an obligation, suggest candidate proof terms.
+/// Agents use this to guide search.
+pub fn suggest(obligation: &Obligation) -> Vec<ProofTerm>;
+
+6.3 Integration API
+/// Register a domain-specific axiom or lemma.
+/// Used by tpt-mathl-ml, tpt-math, etc., to extend the kernel.
+pub fn register_axiom(axiom: Axiom) -> AxiomId;
+
+/// Query the registered axioms.
+pub fn list_axioms() -> Vec<Axiom>;
+
+/// Import a pre-verified library (e.g., tpt-mathl's standard library).
+pub fn import_library(lib: &Library) -> Result<(), ImportError>;
+
+6.4 Error Types
+pub enum VerificationError {
+    TypeMismatch { expected: Type, found: Type, at: Span },
+    UnresolvedObligation(Obligation),
+    UnboundVariable(String),
+    AxiomViolation { axiom: AxiomId, reason: String },
+    SolverFailure { goal: LogicalExpr, reason: String },
+    ResourceExceeded { limit: ResourceLimit, used: usize },
+}
+
+Every error is structured, machine-parseable, and includes source location when available.
+7. Performance Targets
+Metric
+Target
+Rationale
+Single verify() call
+< 1ms
+Agents need fast feedback loops
+verify_batch(10,000)
+< 5s on one core
+Enables large-scale proof search
+Cold start
+< 50ms
+Agents spawn and tear down frequently
+Baseline memory
+< 100MB
+Must coexist with LLM inference
+Proof term size
+< 10KB typical
+Keeps IPC/cache-friendly
+Parallelism
+Linear scaling to core count
+No GIL, no global locks
+These targets are achievable because the kernel is small and stateless. The hard work is in the type theory implementation, not in infrastructure.
+8. Architecture
+
+┌─────────────────────────────────────────────────────────────┐
+│   AI Agent (StaticAgent / LlmAgent from tpt-telos)          │
+│   • Proposes proof terms                                    │
+│   • Iterates on obligations                                 │
+│   • Calls verify() millions of times per run                │
+└──────────────────────────┬──────────────────────────────────┘
+                           │ in-process fn call
+                           ▼
+┌─────────────────────────────────────────────────────────────┐
+│   tpt-mathl-kernel                                          │
+│   ┌─────────────────────────────────────────────────────┐   │
+│   │  Parser (proof terms)                               │   │
+│   ├─────────────────────────────────────────────────────┤   │
+│   │  Type Checker (Π, inductive, universes, quotients)  │   │
+│   ├─────────────────────────────────────────────────────┤   │
+│   │  Normalizer (β, ι reduction)                        │   │
+│   ├─────────────────────────────────────────────────────┤   │
+│   │  Solver Bridge (QF_LRA → tpt-telos Fourier-Motzkin) │   │
+│   ├─────────────────────────────────────────────────────┤   │
+│   │  Certificate Emitter                                │   │
+│   └─────────────────────────────────────────────────────┘   │
+└──────────────────────────┬──────────────────────────────────┘
+                           │
+                           ▼
+┌─────────────────────────────────────────────────────────────┐
+│   tpt-telos (Fourier-Motzkin solver, called as library)     │
+└─────────────────────────────────────────────────────────────┘
+
+8.1 Internal Modules
+Module
+Responsibility
+ast
+Expr, Type, ProofTerm, Obligation definitions
+parser
+Serialization-friendly proof term parser (not human-facing)
+typechecker
+Core typing rules for Π, inductive, universes, quotients
+normalizer
+β and ι reduction to WHNF
+equality
+Definitional equality via normalization
+solver_bridge
+Translates arithmetic subgoals to tpt-telos solver
+certificate
+Emits opaque, reproducible proof certificates
+registry
+Axiom and library registration (stateless via interior mutability)
+batch
+Parallel batch verification using rayon
+9. Integration with the TPT Stack
+9.1 tpt-telos
+The kernel calls tpt-telos's Fourier-Motzkin solver as a library function for QF_LRA subgoals. The agentic transpiler's StaticAgent and LlmAgent are the primary consumers of the kernel's API.
+9.2 tpt-mathl-core
+The kernel consumes tpt-mathl-core's IR (Contract, LogicalExpr) as input, translating them into internal proof terms.
+9.3 tpt-mathl-ffi
+The #[verified] macro invokes the kernel at compile time to discharge contracts. The kernel's verify() call is the compile-time verification step.
+9.4 tpt-mathl-ml
+Registers ML-specific axioms (e.g., "gradient descent converges for L-smooth functions with step size < 2/L") into the kernel's registry.
+9.5 tpt-math, tpt-ml-proven, tpt-physics, tpt-gis
+Downstream consumers. They use the kernel indirectly via tpt-mathl-ffi's macros and tpt-mathl-ml's domain libraries.
+9.6 tpt-lean (optional)
+Lean proofs can be extracted via tpt-lean-syntax and re-verified in the kernel. This is a one-way bridge for migration, not a runtime dependency.
+10. Workspace Placement
+tpt-mathl-kernel is added to the existing tpt-mathl workspace:
+
+tpt-mathl/
+├── Cargo.toml
+├── crates/
+│   ├── tpt-mathl-core/        # IR (existing)
+│   ├── tpt-mathl-kernel/      # NEW: AI-native verification kernel
+│   ├── tpt-mathl-smt/         # QF_LRA bridge (existing)
+│   ├── tpt-mathl-ffi/         # Proc-macro (existing)
+│   ├── tpt-mathl-agent/       # Agentic synthesis (existing)
+│   └── tpt-mathl-ml/          # ML mappings (existing)
+└── ...
+
+The kernel depends on tpt-mathl-core (for IR) and tpt-telos (for the solver). All other crates depend on the kernel.
+11. Dependency Policy
+11.1 Inbound
+Only the following licenses are permitted:
+MIT
+BSD (2-clause, 3-clause)
+Zlib
+ISC
+Unlicense
+CC0
+Unicode-3.0
+Zero-dependency crates
+Apache-2.0 as a sole license is prohibited. Apache-2.0 is permitted only as part of a MIT OR Apache-2.0 dual-licensed crate where MIT is selectable.
+11.2 Permitted External Crates (Phase 1)
+serde (MIT/Apache) — serialization
+rayon (MIT/Apache) — batch parallelism
+smallvec (MIT/Apache) — stack-allocated small vectors
+hashbrown (MIT/Apache) — fast hash maps
+num-bigint (MIT/Apache) — arbitrary precision for arithmetic
+All are dual-licensed with MIT selectable.
+11.3 Enforcement
+cargo-deny with strict deny.toml, run in CI on every PR.
+12. Phased Roadmap
+Phase 1 — Minimal Kernel (6–8 weeks)
+Goal: A working verifier for a tiny fragment of the type theory.
+ast module: Expr, Type, ProofTerm
+typechecker for Π-types and inductive types (no universes, no quotients yet)
+normalizer for β-reduction
+verify() and typecheck() API
+10 unit tests covering basic proofs (e.g., Nat induction, list append associativity)
+Exit criteria: cargo test passes. A trivial proof of 0 + n = n verifies.
+Phase 2 — Full Type Theory (8–12 weeks)
+Goal: The complete minimal type theory.
+Universe hierarchy (3 levels)
+Quotient types
+Pattern matching
+Definitional equality via full normalization
+verify_batch() with rayon parallelism
+propose() and suggest() API
+Exit criteria: A non-trivial tpt-math theorem (e.g., matrix multiply associativity for bounded f64) verifies.
+Phase 3 — Solver Integration (4–6 weeks)
+Goal: QF_LRA subgoals discharged via tpt-telos.
+solver_bridge module
+Translation of arithmetic obligations to Fourier-Motzkin format
+Certificate emission with solver trace
+Integration tests with tpt-mathl-smt
+Exit criteria: A linear-arithmetic-heavy theorem (e.g., gradient descent step bound) verifies end-to-end.
+Phase 4 — Agent Integration (4–6 weeks)
+Goal: tpt-telos's agents drive the kernel.
+StaticAgent calls propose() to extract obligations
+LlmAgent fills proof terms
+Iterative loop: propose → fill → verify → refine
+Benchmark: 10,000 candidate proofs in < 5s
+Exit criteria: An AI agent verifies a novel theorem (not pre-registered) end-to-end.
+Phase 5 — Domain Libraries (ongoing)
+Goal: tpt-mathl-ml, tpt-math, tpt-physics register their axioms.
+Axiom registry for each domain
+Pre-verified libraries importable via import_library()
+Downstream adoption
+13. Risks and Mitigations
+13.1 Type Theory Correctness
+Risk: A bug in the kernel's typing rules could accept invalid proofs.
+Mitigation: The kernel is small (~5,000–10,000 lines). We write a comprehensive test suite including known-bad proofs that must be rejected. We cross-validate against tpt-lean on a corpus of shared theorems.
+13.2 Performance Regression
+Risk: Batch verification slows down as the axiom registry grows.
+Mitigation: The registry is append-only and indexed. We benchmark continuously and set hard limits on registry size per domain.
+13.3 Agent Reliability
+Risk: LLM-based proof synthesis produces invalid terms, wasting kernel calls.
+Mitigation: The kernel is the final arbiter. Invalid terms are rejected cheaply (< 1ms). The agent learns from structured errors.
+13.4 Scope Creep
+Risk: Temptation to add features (tactics, elaborator, more universes).
+Mitigation: Strict non-goal discipline. Every feature request is evaluated against "does the TPT stack need this?"
+13.5 Solver Soundness
+Risk: tpt-telos's Fourier-Motzkin solver has a bug.
+Mitigation: The solver is independently tested. Certificates include the solver trace for auditing. Critical proofs are cross-validated against tpt-lean.
+14. Alternatives Considered
+14.1 Use Lean via FFI
+Rejected. IPC overhead, cold-start cost, and session state make Lean unsuitable for AI-agent workloads. We'd be building a slow wrapper around a tool designed for humans.
+14.2 Use Verus / Prusti / Creusot
+Rejected. Each is tied to a specific verification backend and lacks a unified kernel. They're also not designed for batch verification or agent consumption.
+14.3 Build a Full Lean Clone in Rust
+Rejected. Multi-year effort with no strategic benefit. We'd be competing with Lean's 15-year head start on human ergonomics, which is not our goal.
+14.4 Do Nothing (Continue Using Lean for Verification)
+Rejected. The AI-agent workload is growing, and Lean's architecture is a bottleneck. We need a purpose-built tool.
+15. Success Criteria
+tpt-mathl-kernel is successful when:
+An AI agent verifies a novel theorem end-to-end — not pre-registered, not hand-written, discovered and verified by the agent using the kernel's API.
+Batch verification of 10,000 candidates completes in < 5s on a single core, measured in CI.
+Cold start is < 50ms — measured from process start to first verify() call.
+The kernel's test suite rejects 100% of known-bad proofs — including subtle bugs from other proof assistants' histories.
+At least one tpt-ml-proven primitive is verified using the kernel — gradient descent with formal convergence.
+The dependency tree contains no Apache-2.0-only crates — verified by cargo-deny.
+The kernel is auditable — a competent Rust engineer can read and understand the entire codebase in a week.
+16. Conclusion
+tpt-mathl-kernel is the first proof assistant designed for AI agents. It is small, stateless, embeddable, and fast — everything Lean is not. It does not try to replace Lean for human mathematicians; it serves a different consumer with different needs.
+This is a novel contribution. Nothing like it exists. And it is the natural culmination of the TPT stack: tpt-telos provides the agentic intelligence, tpt-mathl provides the contracts and domain libraries, and tpt-mathl-kernel provides the trusted verification core that makes it all sound.
+The design is grounded in the existing stack, respects strict dependency hygiene, and is phased to deliver value incrementally. Phase 1 is achievable in 6–8 weeks. The later phases build on a proven foundation.
+This document is the source of truth for tpt-mathl-kernel's design. Changes should be proposed via pull request against DESIGN.md in the repository.
+
