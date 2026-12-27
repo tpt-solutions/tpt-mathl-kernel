@@ -69,7 +69,7 @@ Goal: the complete minimal type theory.
 
 Goal: QF_LRA subgoals discharged via tpt-telos.
 
-- [x] `solver_bridge` module (`src/solver_bridge.rs`). It is a separate trusted discharge step, not yet wired into kernel proof terms (see DESIGN.md §14 for the open decision).
+- [x] `solver_bridge` module (`src/solver_bridge.rs`). It is a separate trusted discharge step, not part of the kernel's types (decision 1, DESIGN.md §14).
 - [x] Translate arithmetic obligations to Fourier-Motzkin format — translates `LogicalExpr` to `tpt-telos-ir` `Linear`/`Constraint`, with exact rational scaling. The solver runs Fourier–Motzkin.
 - [x] Certificate emission with solver trace — `SolverCertificate` lists every constraint the solver saw. It is not part of the kernel's `Certificate`. `attest::verify_attested` returns both together (decision 1, 3 tests in `tests/attest.rs`).
 - [ ] Integration tests with `tpt-mathl-smt` — **blocked:** that crate does not exist. The bridge is tested against `tpt-telos-verifier` directly (8 tests).
