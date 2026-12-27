@@ -11,8 +11,8 @@ Written for: engineers new to this codebase.
 | Phase | Status |
 |---|---|
 | 1. Minimal kernel | Implemented. Exit criterion met: `0 + n = n` verifies (`tests/kernel.rs`). |
-| 2. Full type theory | Implemented except the exit theorem. Universes, quotients, recursor-based case analysis, `verify_batch`, `propose`, `suggest` are in place. The matrix-multiply theorem needs an `f64` theory the kernel does not have. |
-| 3. Solver integration | Bridge implemented in `src/solver_bridge.rs`, over `tpt-telos-verifier` pinned at `bfa9637`. Discharges `LogicalExpr` linear-arithmetic obligations with an auditable trace. Not yet wired into proof terms: that needs a design decision on how arithmetic propositions enter the type theory (§14). The exit theorem is blocked on reals and the gradient-descent contract. `tpt-mathl-smt` does not exist yet. |
+| 2. Full type theory | Implemented except the exit theorem. Universes, quotients, recursor-based case analysis, `verify_batch`, `propose`, `suggest` are in place. The exit theorem is met over ℕ: 2×2 matrix multiplication is associative, for all twelve entries (`tests/nat_ring.rs`). The f64 version is out of scope (§14). |
+| 3. Solver integration | Bridge implemented in `src/solver_bridge.rs`, over `tpt-telos-verifier` pinned at `bfa9637`. Discharges `LogicalExpr` linear-arithmetic obligations with an auditable trace. Kept as a separate trusted discharge step, not part of the kernel's types (§14). The exit theorem is blocked on reals and the gradient-descent contract. `tpt-mathl-smt` does not exist yet. |
 | 4. Agent integration | Kernel side exists (`propose`, `verify`, `verify_batch`, and the 10k-candidate benchmark, which is met). The agents themselves live in `tpt-telos` and are not started here. |
 | 5. Domain libraries | Registry and `import_library` are in place. Hand-offs to other repos are out of scope here. |
 
@@ -199,10 +199,15 @@ not meaningful. This keeps the dependency tree small.
 
 ## 14. Known gaps
 
-- Phase 2 exit theorem (matrix multiply associativity for bounded `f64`) is not
-  provable here. It needs an `f64` theory, which the type theory does not have.
+- Phase 2 exit, revised (decision 2): the theorem is matrix multiply associativity over
+  ℕ, using exact arithmetic in place of `f64`. It is met. Reals and ordered-field
+  axioms are deferred, so bounded-`f64` and real-valued theorems are not provable here.
 - No η, no proof irrelevance, no indexed families, no mutual or nested inductives.
-- Phase 3 is not wired into proof terms. The open decision: add an arithmetic proposition form to the kernel's types, or keep the bridge as a separate, trusted discharge step with its trace attached to the certificate. The second is the smaller change, and it extends the trusted base by the solver. Confirm which you want.
+  These stay out until a concrete theorem needs them (decision 8).
+- Arithmetic (decision 1): the solver bridge stays a separate trusted discharge step.
+  Arithmetic propositions are not part of the kernel's types. A solver result is attached
+  to the kernel `Certificate` next to it, not inside the proof. This extends the trusted
+  base by `tpt-telos-verifier`. The attach API is not yet written.
 - The `Span` path is not a source position. Mapping it back to source text is the
   elaborator's job.
 

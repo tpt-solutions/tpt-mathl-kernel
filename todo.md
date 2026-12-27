@@ -10,6 +10,9 @@ Design: [DESIGN.md](DESIGN.md). Items marked **blocked** or **not done** say why
 - **State:** frozen registry. Axioms are registered during setup, then frozen into an immutable `Kernel` value. `verify(&Kernel, term)` takes the kernel explicitly. This changes the spec §6 signatures, so update DESIGN.md. (Done: see DESIGN.md §2.)
 - **Proof-term wire format:** serde + JSON.
 - **Scope:** kernel work for Phases 1–5, plus Phase 5 hand-off items for downstream crates. Other repos' internal work is not tracked here.
+- **Arithmetic (decision 1):** the solver bridge is a separate trusted discharge step. Its trace attaches to the kernel result. Arithmetic is not part of the kernel's types.
+- **Phase 2 exit (decision 2):** exact arithmetic. The exit is matrix multiplication associativity over ℕ. Reals are deferred.
+- **Agent loop (decision 5):** not in tpt-telos. Location still to confirm; spec §10 puts agentic synthesis in `tpt-mathl-agent`.
 - **Assumptions (not yet confirmed):** Rust stable, edition 2024, copyright line "TPT Solutions", CI on GitHub Actions.
 
 ---
@@ -59,7 +62,8 @@ Goal: the complete minimal type theory.
 - [x] `verify_batch()` with rayon parallelism, results in input order
 - [x] `propose()` returning sub-obligations
 - [x] `suggest()` returning candidate proof terms
-- [ ] Exit: matrix multiply associativity for bounded f64 verifies (tpt-math theorem) — **not met:** the type theory has no f64 or real-number theory.
+- [x] Exit (decision 2, revised): 2×2 matrix multiplication is associative over ℕ, for all twelve entries. The kernel checks every lemma at freeze (`tests/nat_ring.rs`, 2 tests). Exact arithmetic replaces f64.
+- [ ] Reals and ordered-field axioms — **deferred** (decision 2, option a). Needed before any f64 or real-valued theorem.
 
 ## Phase 3 — Solver Integration (4–6 weeks)
 
