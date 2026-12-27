@@ -1,0 +1,40 @@
+# cargo-deny policy for tpt-mathl-kernel. Enforced in CI on every PR (spec §11.3).
+#
+# Licence rule (spec §11.1): only the licences below are permitted. Apache-2.0 is
+# deliberately absent, so a crate licensed Apache-2.0 alone is rejected. A dual
+# `MIT OR Apache-2.0` crate passes, because MIT is selectable.
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+unmaintained = "workspace"
+yanked = "deny"
+
+[licenses]
+version = 2
+confidence-threshold = 0.93
+allow = [
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Zlib",
+    "ISC",
+    "Unlicense",
+    "CC0-1.0",
+    "Unicode-3.0",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# The only git source allowed is tpt-telos, pinned by rev in Cargo.toml. Do not
+# allow other git sources.
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = ["https://github.com/tpt-solutions/tpt-telos"]
