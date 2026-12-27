@@ -13,6 +13,12 @@ Design: [DESIGN.md](DESIGN.md). Items marked **blocked** or **not done** say why
 - **Arithmetic (decision 1):** the solver bridge is a separate trusted discharge step. Its trace attaches to the kernel result. Arithmetic is not part of the kernel's types.
 - **Phase 2 exit (decision 2):** exact arithmetic. The exit is matrix multiplication associativity over ℕ. Reals are deferred.
 - **Agent loop (decision 5, confirmed):** the propose → fill → verify → refine loop goes in `tpt-mathl-agent` (spec §10). It does not go in tpt-telos, and it is not in this repo.
+- **tpt-telos pin (decision 4):** keep the `rev` pin. Bump only on purpose, with the full test suite and `cargo deny check` run on the bump, and the reason in the commit message.
+- **First Phase 5 hand-off (decision 6):** the L-smooth gradient descent axiom goes to `tpt-mathl-ml`. It is the first contract this repo hands to a downstream crate. Not built in this repo.
+- **tpt-lean bridge (decision 7):** deferred until a theorem needs it. The gradient exit is not met yet.
+- **η, proof irrelevance, indexed families (decision 8):** not added. Each one waits for a theorem that needs it.
+- **Line endings (decision 9):** `.gitattributes` sets `* text=auto eol=lf`.
+- **Cargo.lock (decision 10):** committed. CI and the pinned toolchain need exact versions.
 - **Remote (decision 3):** `origin` is `https://github.com/tpt-solutions/tpt-mathl-kernel`. It is in sync with `master`.
 - **Assumptions (not yet confirmed):** Rust stable, edition 2024, copyright line "TPT Solutions", CI on GitHub Actions.
 
@@ -108,7 +114,7 @@ Goal: domain crates register their axioms with the kernel. Downstream work is tr
 - [x] Cold start < 50 ms (freeze proxy, ~15 µs; process start is not measured)
 - [ ] Baseline memory < 100 MB — **not measured yet.**
 - [x] Typical proof term < 10 KB (the `0 + n = n` proof is about 1.7 KB of JSON)
-- [ ] Linear scaling with core count, no global locks — **partly:** 3.4× from 1 to 8 threads on the development machine. That is not linear, and the cause is not yet investigated. There are no global locks.
+- [ ] Linear scaling with core count, no global locks — **partly:** the batch reaches 2.2× at 8 threads on the 4-core development laptop. A pure-arithmetic loop reaches about 2.9× on the same machine, so most of the gap is hardware (SMT and turbo). The remaining ~1.3× is unprofiled. There are no global locks, and the verify path has no shared mutable state.
 
 ### Quality and policy
 

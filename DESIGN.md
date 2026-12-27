@@ -153,7 +153,7 @@ Measured with `cargo test --release --test perf` on the development machine. CI 
 | Cold start (freeze of the standard library) | < 50 ms | ~15 µs |
 | Parallel batch equals sequential batch | equal results, input order | tested |
 
-Measured since: proof-term size (the `0 + n = n` proof is about 1.7 KB of JSON, under 10 KB) and scaling (3.4× from 1 to 8 threads on the development machine; enforced in release on machines with 4+ cores). Not yet measured: baseline memory (< 100 MB). The cold-start number is a freeze proxy only. Process
+Measured since: proof-term size (the `0 + n = n` proof is about 1.7 KB of JSON, under 10 KB) and scaling. On the development machine (Intel i5-1135G7: 4 physical cores, 8 logical), the batch reaches 1.9× at 4 threads and 2.2× at 8. A pure-arithmetic loop with no allocation reaches about 2.9× at the same thread counts, so most of the shortfall is the hardware: SMT and all-core turbo limits on a laptop. The remaining gap (about 1.3× at 8 threads) is not yet profiled. The release test enforces at least 2× on machines with 4+ cores. Not yet measured: baseline memory (< 100 MB). The cold-start number is a freeze proxy only. Process
 start is not included.
 
 ## 11. Dependencies
@@ -204,6 +204,7 @@ not meaningful. This keeps the dependency tree small.
   axioms are deferred, so bounded-`f64` and real-valued theorems are not provable here.
 - No η, no proof irrelevance, no indexed families, no mutual or nested inductives.
   These stay out until a concrete theorem needs them (decision 8).
+- Decisions recorded (see `todo.md`, "Decisions taken"): the tpt-telos `rev` pin is kept and bumped on purpose (decision 4). The tpt-lean bridge is deferred until a theorem needs it (decision 7). No η-rule, proof irrelevance or indexed families until a theorem needs them (decision 8).
 - Arithmetic (decision 1): the solver bridge stays a separate trusted discharge step.
   Arithmetic propositions are not part of the kernel's types. A solver result is attached
   to the kernel `Certificate` next to it, not inside the proof. This extends the trusted
