@@ -1,0 +1,12 @@
+[package]
+name = "tpt-mathl-core"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+authors = ["TPT Solutions"]
+description = "Local stub of the tpt-mathl-core IR until the tpt-mathl workspace exists"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

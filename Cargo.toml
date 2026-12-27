@@ -1,0 +1,31 @@
+[workspace]
+members = [".", "crates/tpt-mathl-core"]
+resolver = "3"
+
+[package]
+name = "tpt-mathl-kernel"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+authors = ["TPT Solutions"]
+description = "Minimal, embeddable, AI-native verification kernel for dependent type theory"
+repository = "https://github.com/tpt-solutions/tpt-mathl-kernel"
+readme = false
+publish = false
+
+[dependencies]
+# Permitted Phase 1 crates (spec §11.2). serde_json is needed for the JSON wire format.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rayon = "1"
+tpt-mathl-core = { version = "0.0.0", path = "crates/tpt-mathl-core" }
+# Phase 3: QF_LRA solver, pinned to the commit the bridge was written against.
+tpt-telos-ir = { version = "0.2.0", git = "https://github.com/tpt-solutions/tpt-telos", rev = "bfa9637ac8682cd3dae94aa9d59387daaf1a3e0c" }
+tpt-telos-verifier = { version = "0.2.0", git = "https://github.com/tpt-solutions/tpt-telos", rev = "bfa9637ac8682cd3dae94aa9d59387daaf1a3e0c" }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
