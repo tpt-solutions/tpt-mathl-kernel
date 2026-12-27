@@ -12,7 +12,8 @@ Design: [DESIGN.md](DESIGN.md). Items marked **blocked** or **not done** say why
 - **Scope:** kernel work for Phases 1–5, plus Phase 5 hand-off items for downstream crates. Other repos' internal work is not tracked here.
 - **Arithmetic (decision 1):** the solver bridge is a separate trusted discharge step. Its trace attaches to the kernel result. Arithmetic is not part of the kernel's types.
 - **Phase 2 exit (decision 2):** exact arithmetic. The exit is matrix multiplication associativity over ℕ. Reals are deferred.
-- **Agent loop (decision 5):** not in tpt-telos. Location still to confirm; spec §10 puts agentic synthesis in `tpt-mathl-agent`.
+- **Agent loop (decision 5, confirmed):** the propose → fill → verify → refine loop goes in `tpt-mathl-agent` (spec §10). It does not go in tpt-telos, and it is not in this repo.
+- **Remote (decision 3):** `origin` is `https://github.com/tpt-solutions/tpt-mathl-kernel`. It is in sync with `master`.
 - **Assumptions (not yet confirmed):** Rust stable, edition 2024, copyright line "TPT Solutions", CI on GitHub Actions.
 
 ---
@@ -81,7 +82,7 @@ Goal: tpt-telos agents drive the kernel.
 
 - [ ] Kernel side of `StaticAgent` calling `propose()` (coordinate with tpt-telos) — **blocked:** agents live in tpt-telos.
 - [ ] Kernel side of `LlmAgent` filling proof terms (coordinate with tpt-telos) — **blocked:** same.
-- [ ] Iterative loop: propose → fill → verify → refine — **blocked:** the kernel pieces exist, but the loop lives in the agent.
+- [ ] Iterative loop: propose → fill → verify → refine — **blocked:** the kernel pieces exist, but the loop lives in `tpt-mathl-agent` (decision 5), which is not in this repo.
 - [x] Benchmark in CI: 10,000 candidate proofs in < 5 s (`tests/perf.rs`, measured ~1.1–1.4 s in release; CI job added)
 - [ ] Exit: an agent verifies a novel theorem end-to-end, not pre-registered — **blocked:** same as above.
 
