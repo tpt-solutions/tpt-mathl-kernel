@@ -25,6 +25,7 @@
 //! ```
 
 pub mod ast;
+pub mod attest;
 pub mod batch;
 pub mod certificate;
 pub mod decl;

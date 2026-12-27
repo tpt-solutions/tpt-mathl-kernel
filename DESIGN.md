@@ -207,7 +207,10 @@ not meaningful. This keeps the dependency tree small.
 - Arithmetic (decision 1): the solver bridge stays a separate trusted discharge step.
   Arithmetic propositions are not part of the kernel's types. A solver result is attached
   to the kernel `Certificate` next to it, not inside the proof. This extends the trusted
-  base by `tpt-telos-verifier`. The attach API is not yet written.
+  base by `tpt-telos-verifier`. `attest::verify_attested` runs the kernel check and every
+  arithmetic step, and returns an `Attested` pair only when all pass. The link between a
+  step and the proof is by position and by the caller's statement, not checked by the
+  kernel. Tested in `tests/attest.rs`.
 - The `Span` path is not a source position. Mapping it back to source text is the
   elaborator's job.
 
