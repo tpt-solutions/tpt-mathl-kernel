@@ -34,6 +34,7 @@ pub mod normalizer;
 pub mod parser;
 pub mod registry;
 pub mod search;
+pub mod solver_bridge;
 pub mod term;
 pub mod typechecker;
 pub mod verify;
